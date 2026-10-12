@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Студенты — просмотр</title>
+  <style>
+    :root { color-scheme: light; --bg:#f4f6fb; --panel:#fff; --text:#172033; --muted:#64748b; --line:#e2e8f0; --accent:#3157c8; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:28px 16px; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { max-width:1100px; margin:0 auto; }
+    header { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:20px; }
+    h1 { margin:0; font-size:clamp(1.6rem,3vw,2.2rem); }
+    .sub,.status { color:var(--muted); }
+    .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 8px 24px #1720330a; }
+    .controls { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:16px; }
+    label { color:var(--muted); font-size:.94rem; }
+    select,button { font:inherit; border:1px solid var(--line); border-radius:9px; padding:9px 12px; background:white; color:var(--text); }
+    button { cursor:pointer; }
+    button:focus,select:focus { outline:2px solid #9db2ff; outline-offset:2px; }
+    .summary { display:flex; flex-wrap:wrap; gap:12px; margin:10px 0 16px; }
+    .metric { border:1px solid var(--line); border-radius:10px; padding:10px 14px; min-width:140px; }
+    .metric strong { display:block; font-size:1.25rem; }
+    .metric span { color:var(--muted); font-size:.85rem; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; min-width:620px; }
+    th,td { text-align:left; padding:12px 10px; border-bottom:1px solid var(--line); }
+    th { font-size:.86rem; color:var(--muted); font-weight:650; background:#f8fafc; }
+    tbody tr:hover { background:#f8faff; }
+    .grade { display:inline-block; background:#edf2ff; border-radius:6px; padding:2px 7px; margin:2px 3px 2px 0; font-size:.9rem; }
+    .empty { text-align:center; color:var(--muted); padding:28px; }
+    .status { font-size:.9rem; margin-top:14px; }
+    .error { color:#b42318; }
+    @media(max-width:600px) { body { padding:16px 10px; } .panel { padding:12px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Студенты и оценки</h1><div class="sub">Только просмотр. Изменения вносятся через консоль Python.</div></div>
+    <div class="sub">Автообновление каждые 2 секунды</div>
+  </header>
+  <section class="panel">
+    <div class="controls">
+      <label for="sortMode">Отображение:</label>
+      <select id="sortMode">
+        <option value="none">Без сортировки</option>
+        <option value="name">По ФИО (А—Я)</option>
+        <option value="avg">По среднему баллу (сначала высокий)</option>
+        <option value="id">По ID</option>
+      </select>
+      <button id="refreshBtn" type="button">Обновить сейчас</button>
+    </div>
+    <div class="summary">
+      <div class="metric"><strong id="count">—</strong><span>студентов</span></div>
+      <div class="metric"><strong id="overall">—</strong><span>средний балл группы</span></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>ФИО</th><th>Оценки</th><th>Средний балл</th></tr></thead>
+        <tbody id="studentsBody"><tr><td class="empty" colspan="4">Загрузка данных…</td></tr></tbody>
+      </table>
+    </div>
+    <div id="status" class="status" role="status">Подключение…</div>
+  </section>
+</main>
+<script>
+  const body = document.getElementById('studentsBody');
+  const sortMode = document.getElementById('sortMode');
+  const statusEl = document.getElementById('status');
+  let lastStudents = [];
+
+  function render(students) {
+    const mode = sortMode.value;
+    const shown = [...students];
+    if (mode === 'name') shown.sort((a,b) => a.full_name.localeCompare(b.full_name, 'ru'));
+    if (mode === 'avg') shown.sort((a,b) => b.average - a.average || a.id - b.id);
+    if (mode === 'id') shown.sort((a,b) => a.id - b.id);
+    body.replaceChildren();
+    if (!shown.length) {
+      const tr = document.createElement('tr'); const td = document.createElement('td');
+      td.colSpan = 4; td.className = 'empty'; td.textContent = 'Список студентов пуст.';
+      tr.appendChild(td); body.appendChild(tr);
+    } else {
+      for (const student of shown) {
+        const tr = document.createElement('tr');
+        const id = document.createElement('td'); id.textContent = student.id;
+        const name = document.createElement('td'); name.textContent = student.full_name;
+        const grades = document.createElement('td');
+        if (!student.grades.length) grades.textContent = '—';
+        else for (const grade of student.grades) {
+          const span = document.createElement('span'); span.className = 'grade';
+          span.textContent = grade === null ? '—' : grade; grades.appendChild(span);
+        }
+        const avg = document.createElement('td'); avg.textContent = Number(student.average).toFixed(2);
+        tr.append(id,name,grades,avg); body.appendChild(tr);
+      }
+    }
+    document.getElementById('count').textContent = students.length;
+    const grades = students.flatMap(s => s.grades.filter(g => g !== null));
+    document.getElementById('overall').textContent = grades.length ? (grades.reduce((a,b)=>a+b,0)/grades.length).toFixed(2) : '0.00';
+  }
+
+  async function refresh() {
+    try {
+      const response = await fetch('/api/students', {cache:'no-store'});
+      if (!response.ok) throw new Error('Сервер вернул HTTP ' + response.status);
+      const data = await response.json();
+      lastStudents = data.students;
+      render(lastStudents);
+      statusEl.className = 'status';
+      statusEl.textContent = 'Данные обновлены: ' + new Date().toLocaleTimeString('ru-RU');
+    } catch (error) {
+      statusEl.className = 'status error';
+      statusEl.textContent = 'Нет связи с сервером или ошибка CSV: ' + error.message;
+    }
+  }
+  sortMode.addEventListener('change', () => render(lastStudents));
+  document.getElementById('refreshBtn').addEventListener('click', refresh);
+  refresh();
+  setInterval(refresh, 2000);
+</script>
+</body>
+</html>

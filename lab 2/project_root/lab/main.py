@@ -39,6 +39,13 @@ def _print_students(students: list[Student]) -> None:
 def main() -> None:
     """Запускает интерактивное меню; ошибки ввода не завершают приложение."""
     students: list[Student] = []
+    # Frontend reads this CSV, so every successful mutation is persisted immediately.
+    active_csv_path = "data/students.csv"
+    try:
+        students = load_from_csv(active_csv_path)
+        print(f"Автоматически загружено студентов: {len(students)} ({active_csv_path})")
+    except StudentAppError as exc:
+        print(f"Не удалось загрузить {active_csv_path}: {exc}")
     print("Управление студентами и оценками")
     menu = (
         "\n1. Загрузить из CSV\n2. Сохранить в CSV\n3. Показать всех студентов"
@@ -56,10 +63,15 @@ def main() -> None:
             if choice == "1":
                 path = input("Путь к CSV [data/students.csv]: ").strip() or "data/students.csv"
                 students = load_from_csv(path)
+                active_csv_path = path
+                # Keep the web dashboard's canonical data file in sync with the console dataset.
+                save_to_csv("data/students.csv", students)
                 print(f"Загружено студентов: {len(students)}")
             elif choice == "2":
                 path = input("Путь для сохранения [data/students.csv]: ").strip() or "data/students.csv"
                 save_to_csv(path, students)
+                active_csv_path = path
+                save_to_csv("data/students.csv", students)
                 print(f"Сохранено студентов: {len(students)}")
             elif choice == "3":
                 _print_students(students)
@@ -68,15 +80,24 @@ def main() -> None:
                 name = input("ФИО: ").strip()
                 grades = _read_grades(input("Оценки через пробел (пусто — нет оценок, '-' — пропуск): "))
                 add_student(students, Student(student_id, name, grades))
-                print("Студент добавлен.")
+                save_to_csv(active_csv_path, students)
+                if active_csv_path != "data/students.csv":
+                    save_to_csv("data/students.csv", students)
+                print(f"Студент добавлен. Изменения сохранены в {active_csv_path}.")
             elif choice == "5":
                 remove_student(students, int(input("ID студента: ").strip()))
-                print("Студент удален.")
+                save_to_csv(active_csv_path, students)
+                if active_csv_path != "data/students.csv":
+                    save_to_csv("data/students.csv", students)
+                print(f"Студент удален. Изменения сохранены в {active_csv_path}.")
             elif choice == "6":
                 student_id = int(input("ID студента: ").strip())
                 grades = _read_grades(input("Новый список оценок через пробел: "))
                 update_grades(students, student_id, grades)
-                print("Оценки обновлены.")
+                save_to_csv(active_csv_path, students)
+                if active_csv_path != "data/students.csv":
+                    save_to_csv("data/students.csv", students)
+                print(f"Оценки обновлены. Изменения сохранены в {active_csv_path}.")
             elif choice == "7":
                 stats = get_group_stats(students)
                 print(f"Количество студентов: {stats['count']}")
