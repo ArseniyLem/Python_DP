@@ -1,21 +1,19 @@
-"""Иерархия исключений приложения."""
-
-
 class StudentAppError(Exception):
     """Базовое исключение приложения."""
-
+    pass
 
 class StudentNotFoundError(StudentAppError):
-    """Студент с указанным идентификатором не найден."""
-
+    """ошибка поиска студента."""
+    pass
 
 class DuplicateStudentError(StudentAppError):
     """Студент с таким идентификатором уже существует."""
-
+    pass
 
 class InvalidStudentDataError(StudentAppError):
-    """Некорректные данные студента."""
-
+    """ошибка данных студента."""
+    pass
 
 class CSVFormatError(StudentAppError):
-    """Ошибка чтения или записи CSV-файла."""
+    """ошибка данных CSV файла."""
+    pass

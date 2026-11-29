@@ -1,56 +1,56 @@
-"""Модели данных приложения."""
-
 from typing import Optional
 
-
 class Student:
-    """Студент, его идентификатор, ФИО и список оценок."""
-
     def __init__(self, id: int, full_name: str, grades: list[Optional[int]]):
         self.id = id
+
         self.full_name = full_name
+
         self.grades = grades
 
     @property
-    def average(self) -> float:
-        """Среднее по существующим оценкам; для пустого набора равно 0.0."""
-        grades = [grade for grade in self.grades if grade is not None]
-        return sum(grades) / len(grades) if grades else 0.0
+    def average(self):
+        total = 0
+        quantity = 0
+        for val in self.grades:
+            if val is not None:
+                total += val
+                quantity += 1
+        if quantity == 0:
+            return 0.0
+        return total / quantity
 
     @property
-    def full_name(self) -> str:
+    def full_name(self):
         return self._full_name
 
     @full_name.setter
-    def full_name(self, value: str) -> None:
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError("ФИО должно быть непустой строкой")
-        self._full_name = value.strip()
+    def full_name(self, value):
+        if not isinstance(value, str):
+            raise ValueError("Full name should be str")
+        if not value.strip():
+            raise ValueError("Full name should consist of name and surname (russian)")
+        self._full_name = value
 
     @property
-    def id(self) -> int:
+    def id(self):
         return self._id
 
     @id.setter
-    def id(self, value: int) -> None:
+    def id(self, value):
         if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
-            raise ValueError("ID должен быть положительным целым числом")
+            raise ValueError("Id should be positive int")
         self._id = value
 
     @property
-    def grades(self) -> list[Optional[int]]:
+    def grades(self):
         return self._grades.copy()
 
     @grades.setter
-    def grades(self, value: list[Optional[int]]) -> None:
+    def grades(self, value):
         if not isinstance(value, list):
-            raise ValueError("Оценки должны быть списком")
-        for grade in value:
-            if grade is not None and (
-                not isinstance(grade, int) or isinstance(grade, bool) or not 0 <= grade <= 100
-            ):
-                raise ValueError("Оценки должны быть целыми числами от 0 до 100 или None")
+            raise ValueError("Grades should be a list")
+        for val in value:
+            if val is not None and (not isinstance(val, int) or isinstance(val, bool) or val > 100 or val < 0):
+                raise ValueError("Grade of a student is not correct")
         self._grades = value.copy()
-
-    def __repr__(self) -> str:
-        return f"Student(id={self.id}, full_name={self.full_name!r}, grades={self.grades!r})"
